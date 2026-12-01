@@ -1,0 +1,45 @@
+name: verify
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck, test, build
+        run: npm run verify
+
+      - name: Check out IRP spec
+        uses: actions/checkout@v4
+        with:
+          repository: inference-routing/spec
+          path: .irp-spec
+
+      - name: Install conformance validator
+        run: npm install --no-save ajv@^8.17.1
+        working-directory: .irp-spec
+
+      - name: Conformance against IRP schemas
+        run: npm run conformance
+        env:
+          IRP_SPEC_DIR: ${{ github.workspace }}/.irp-spec
